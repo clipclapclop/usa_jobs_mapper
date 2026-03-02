@@ -1,0 +1,68 @@
+export const hiringPathOptions = [
+  ["public", "Open to the public"],
+  ["vet", "Veterans"],
+  ["nguard", "National Guard & Reserve"],
+  ["disability", "Individuals with disabilities"],
+  ["native", "Native Americans"],
+  ["mspouse", "Military spouses"],
+  ["student", "Students"],
+  ["ses", "Senior executives"],
+  ["peace", "PeaceCorps & AmeriCorps Vista"],
+  ["overseas", "Family of overseas employees"],
+  ["fed-internal-search", "Internal to an agency"],
+  ["graduates", "Recent Graduates"],
+  ["fed-excepted", "Excepted service"],
+  ["fed-competitive", "Competitive service"],
+  ["fed-transition", "Career transition (CTAP,ICTAP,RPL)"],
+  ["land", "Land & base management"],
+  ["special-authorities", "Special authorities"],
+] as const;
+
+export const organizationOptions = [
+  ["IN", "Department of the Interior"],
+  ["AG", "Department of Agriculture"],
+  ["AF", "Department of the Air Force"],
+  ["AR", "Department of the Army"],
+  ["CM", "Department of Commerce"],
+  ["FQ", "Court Services and Offender Supervision Agency for DC"],
+  ["DD", "Department of Defense"],
+  ["ED", "Department of Education"],
+  ["DN", "Department of Energy"],
+  ["EOP", "Executive Office of the President"],
+  ["GS", "General Service Administration"],
+  ["HE", "Department of Health and Human Services"],
+  ["HS", "Department of Homeland Security"],
+  ["HU", "Department of Housing and Urban Development"],
+  ["JL", "Judicial Branch"],
+  ["DJ", "Department of Justice"],
+  ["DL", "Department of Labor"],
+  ["LL", "Legislative Branch"],
+  ["NN", "National Aeronautics and Space Administration"],
+  ["AH", "National Foundation on the Arts and the Humanities"],
+  ["NV", "Department of the Navy"],
+  ["OT", "Other Agencies and Independent Organizations"],
+  ["ST", "Department of State"],
+  ["TD", "Department of Transportation"],
+  ["TR", "Department of the Treasury"],
+  ["VA", "Department of Veterans Affairs"],
+] as const;
+
+export const scheduleOptions = [
+  ["ONE", "Full-time"],
+  ["TWO", "Part-time"],
+  ["THREE", "Shift work"],
+  ["FOUR", "Intermittent"],
+  ["FIVE", "Multiple"],
+] as const;
+
+export const sortFieldOptions = [
+  ["default", "Sort Field"],
+  ["opendate", "Position start date"],
+  ["closedate", "Position end date"],
+  ["jobtitle", "Position title"],
+  ["salary", "Position minimum salary"],
+  ["location", "Position city or military installation name"],
+  ["department", "Position organization name"],
+  ["title", "Position title"],
+] as const;
+

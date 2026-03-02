@@ -1,26 +1,86 @@
-@import "tailwindcss";
-
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: #000095;
+}
+
+.btn-primary {
+  background: #000095;
+  border-color: #000095;
+}
+
+div.row {
+  border: 10px solid #902525;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.map {
+  padding: 0;
+}
+
+.mapper {
+  font-style: oblique;
+  color: #000095;
+  text-decoration: none;
+}
+
+.navbar {
+  min-height: 20px;
+  margin-top: 10px;
+}
+
+.nav-inner {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.intro {
+  display: inline;
+}
+
+.link-style:visited,
+.note-link {
+  color: #000095;
+}
+
+.link-style:hover {
+  color: #0088ff;
+}
+
+.note-link {
+  text-decoration: none;
+}
+
+.field-label:hover {
+  cursor: help;
+}
+
+.location-link {
+  padding: 0;
+  font-size: 12px;
+  color: #0078a8;
+}
+
+.button-group {
+  margin-top: 8px;
+}
+
+.action-buttons .btn {
+  display: block;
+  width: 100%;
+}
+
+.search-error {
+  margin-top: 8px;
+  color: #902525;
+}
+
+.notes-list {
+  font-size: 1.1rem;
+}
+
+@media (max-width: 991px) {
+  .nav-inner {
+    flex-direction: column;
+  }
 }
