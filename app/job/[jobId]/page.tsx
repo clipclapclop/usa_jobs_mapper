@@ -25,6 +25,5 @@ export default async function JobPage({ params, searchParams }: JobPageProps) {
     urlParams.set("zoom_on_radius", "on");
   }
 
-  return <JobLocationsPage jobId={jobId} params={urlParams} />;
+  return <JobLocationsPage jobId={jobId} queryString={urlParams.toString()} />;
 }
-

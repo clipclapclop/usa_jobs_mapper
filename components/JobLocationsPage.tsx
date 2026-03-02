@@ -8,7 +8,7 @@ import type { SearchResult } from "@/lib/usajobs";
 
 type JobLocationsPageProps = {
   jobId: string;
-  params: URLSearchParams;
+  queryString: string;
 };
 
 const emptyResult: SearchResult = {
@@ -23,17 +23,17 @@ const emptyResult: SearchResult = {
   radius_center: [0, 0],
 };
 
-export function JobLocationsPage({ jobId, params }: JobLocationsPageProps) {
+export function JobLocationsPage({ jobId, queryString }: JobLocationsPageProps) {
   const [result, setResult] = useState<SearchResult>(emptyResult);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const queryString = useMemo(() => params.toString(), [params]);
+  const safeQueryString = useMemo(() => queryString, [queryString]);
   useEffect(() => {
     let active = true;
     const fetchResult = async () => {
       setLoading(true);
-      const response = await fetch(`/api/search?${queryString}`, { method: "GET" });
+      const response = await fetch(`/api/search?${safeQueryString}`, { method: "GET" });
       const payload = (await response.json()) as SearchResult & { error?: string };
       if (!active) return;
 
@@ -61,7 +61,7 @@ export function JobLocationsPage({ jobId, params }: JobLocationsPageProps) {
     return () => {
       active = false;
     };
-  }, [jobId, queryString]);
+  }, [jobId, safeQueryString]);
 
   return (
     <>
@@ -88,7 +88,7 @@ export function JobLocationsPage({ jobId, params }: JobLocationsPageProps) {
           zoomOnRadius={result.zoom_on_radius}
           radius={result.radius}
           radiusCenter={result.radius_center}
-          queryString={queryString}
+          queryString={safeQueryString}
         />
       </div>
     </>
