@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { logger } from "@/lib/logger";
 
 export type SortField =
   | "default"
@@ -121,6 +122,37 @@ const stateAbbrevToFull = new Map<string, string>([
 let locationCache: Promise<Map<string, [string, string]>> | null = null;
 const unknownLocationNames = new Set<string>();
 const unknownSearchLocations = new Set<string>();
+const usaJobsResponseCache = new Map<string, { expiresAt: number; payload: UsaJobsPayload }>();
+const usaJobsCacheTtlMs = Math.max(
+  0,
+  Number.parseInt(process.env.USAJOBS_CACHE_TTL_MS ?? "120000", 10) || 120000,
+);
+
+type UsaJobsPayload = {
+  SearchResult?: {
+    SearchResultCountAll?: number | string;
+    SearchResultItems?: Array<{
+      MatchedObjectDescriptor?: {
+        PositionID?: string;
+        PositionTitle?: string;
+        PositionURI?: string;
+        OrganizationName?: string;
+        DepartmentName?: string;
+        PositionLocation?: Array<{ LocationName?: string }>;
+        UserArea?: { Details?: { LowGrade?: string; HighGrade?: string } };
+      };
+    }>;
+    UserArea?: { NumberOfPages?: number | string };
+  };
+};
+
+function cleanupExpiredCacheEntries(now: number): void {
+  for (const [key, value] of usaJobsResponseCache.entries()) {
+    if (value.expiresAt <= now) {
+      usaJobsResponseCache.delete(key);
+    }
+  }
+}
 
 function getStringArray(params: URLSearchParams, key: string): string[] {
   return params.getAll(key).filter((value) => value.trim() !== "");
@@ -289,7 +321,7 @@ function resolveRadiusCenter(
     lookupName = lookupName.replace(new RegExp(`${stateCandidate}$`), fullState);
   } else if (!unknownSearchLocations.has(original)) {
     unknownSearchLocations.add(original);
-    console.warn(`[unknown-search-location] ${original}`);
+    logger.warn("search.unknown_search_location", { location: original });
   }
 
   const center = places.get(lookupName);
@@ -309,38 +341,43 @@ export async function runSearch(query: SearchQuery): Promise<SearchResult> {
 
   const places = await loadLocations();
   const usaJobsUrl = buildUsaJobsUrl(query);
+  const cacheKey = usaJobsUrl.toString();
+  const now = Date.now();
+  cleanupExpiredCacheEntries(now);
+  const cacheHit = usaJobsResponseCache.get(cacheKey);
 
-  const response = await fetch(usaJobsUrl, {
-    headers: {
-      Host: "data.usajobs.gov",
-      "User-Agent": userAgent,
-      "Authorization-Key": apiKey,
-    },
-    cache: "no-store",
-  });
+  let payload: UsaJobsPayload;
+  if (cacheHit && cacheHit.expiresAt > now) {
+    payload = cacheHit.payload;
+    logger.info("search.upstream.cache_hit", { page: query.page, url: cacheKey });
+  } else {
+    const response = await fetch(usaJobsUrl, {
+      headers: {
+        Host: "data.usajobs.gov",
+        "User-Agent": userAgent,
+        "Authorization-Key": apiKey,
+      },
+      cache: "no-store",
+    });
 
-  if (!response.ok) {
-    const detail = (await response.text()).slice(0, 400);
-    throw new Error(`USAJOBS API error (${response.status}): ${detail}`);
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 400);
+      throw new Error(`USAJOBS API error (${response.status}): ${detail}`);
+    }
+
+    payload = (await response.json()) as UsaJobsPayload;
+    if (usaJobsCacheTtlMs > 0) {
+      usaJobsResponseCache.set(cacheKey, {
+        expiresAt: now + usaJobsCacheTtlMs,
+        payload,
+      });
+    }
+    logger.info("search.upstream.cache_miss", {
+      page: query.page,
+      url: cacheKey,
+      ttl_ms: usaJobsCacheTtlMs,
+    });
   }
-
-  const payload = (await response.json()) as {
-    SearchResult?: {
-      SearchResultCountAll?: number | string;
-      SearchResultItems?: Array<{
-        MatchedObjectDescriptor?: {
-          PositionID?: string;
-          PositionTitle?: string;
-          PositionURI?: string;
-          OrganizationName?: string;
-          DepartmentName?: string;
-          PositionLocation?: Array<{ LocationName?: string }>;
-          UserArea?: { Details?: { LowGrade?: string; HighGrade?: string } };
-        };
-      }>;
-      UserArea?: { NumberOfPages?: number | string };
-    };
-  };
 
   const searchResult = payload.SearchResult;
   const items = searchResult?.SearchResultItems ?? [];
@@ -363,7 +400,7 @@ export async function runSearch(query: SearchQuery): Promise<SearchResult> {
 
       if (name && !unknownLocationNames.has(name)) {
         unknownLocationNames.add(name);
-        console.warn(`[unknown-location] ${name}`);
+        logger.warn("search.unknown_result_location", { location: name });
       }
 
       return {

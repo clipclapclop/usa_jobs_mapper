@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { LeafletMap } from "@/components/LeafletMap";
 import { hiringPathOptions, organizationOptions, scheduleOptions, sortFieldOptions } from "@/lib/options";
@@ -9,6 +10,24 @@ import type { SearchResult } from "@/lib/usajobs";
 
 type SearchPageProps = {
   initialQueryString?: string;
+  initialValues: {
+    keyword: string;
+    position_title: string;
+    hiring_path: string[];
+    pay_grade_low: string;
+    pay_grade_high: string;
+    organization: string[];
+    job_category_code: string;
+    relocation_indicator: boolean;
+    position_schedule_type_code: string[];
+    location_name: string;
+    radius: string;
+    continental_us: boolean;
+    zoom_on_radius: boolean;
+    sort_field: string;
+    sort_direction: "Asc" | "Desc";
+    page: string;
+  };
 };
 
 const initialResult: SearchResult = {
@@ -52,17 +71,24 @@ function toSearchParams(formData: FormData): URLSearchParams {
   return params;
 }
 
-export function SearchPage({ initialQueryString = "" }: SearchPageProps) {
+export function SearchPage({ initialQueryString = "", initialValues }: SearchPageProps) {
   const [searchResult, setSearchResult] = useState<SearchResult>(initialResult);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [queryString, setQueryString] = useState(initialQueryString);
+  const [shareStatus, setShareStatus] = useState("");
+  const didRunInitialQuery = useRef(false);
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const router = useRouter();
+  const pathname = usePathname();
 
-  const runQuery = async (form: HTMLFormElement) => {
+  const runQuery = useCallback(async (form: HTMLFormElement) => {
     ensureRadiusDefault(form);
     const formData = new FormData(form);
     const params = toSearchParams(formData);
-    setQueryString(params.toString());
+    const nextQuery = params.toString();
+    setQueryString(nextQuery);
+    router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
 
     setLoading(true);
     setError("");
@@ -81,7 +107,7 @@ export function SearchPage({ initialQueryString = "" }: SearchPageProps) {
 
     setSearchResult(payload);
     form.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  }, [pathname, router]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -94,6 +120,25 @@ export function SearchPage({ initialQueryString = "" }: SearchPageProps) {
     setFormPage(form, page);
     await runQuery(form);
   };
+
+  const copyShareLink = async () => {
+    const suffix = queryString ? `?${queryString}` : "";
+    const href = typeof window !== "undefined" ? `${window.location.origin}${pathname}${suffix}` : `${pathname}${suffix}`;
+    try {
+      await navigator.clipboard.writeText(href);
+      setShareStatus("Share link copied.");
+    } catch {
+      setShareStatus("Unable to copy link.");
+    }
+  };
+
+  useEffect(() => {
+    if (!initialQueryString || didRunInitialQuery.current || !formRef.current) {
+      return;
+    }
+    didRunInitialQuery.current = true;
+    void runQuery(formRef.current);
+  }, [initialQueryString, runQuery]);
 
   return (
     <>
@@ -123,6 +168,7 @@ export function SearchPage({ initialQueryString = "" }: SearchPageProps) {
         <form
           id="search_form"
           name="search_form"
+          ref={formRef}
           onSubmit={(event) => {
             void handleSubmit(event);
           }}
@@ -132,13 +178,18 @@ export function SearchPage({ initialQueryString = "" }: SearchPageProps) {
               <h2 className="h3 field-label" title="More words yields fewer results.">
                 Keywords:
               </h2>
-              <input type="text" className="form-control" name="keyword" defaultValue="" />
+              <input type="text" className="form-control" name="keyword" defaultValue={initialValues.keyword} />
             </div>
             <div className="col-lg-4 dropdown">
               <h2 className="h3 field-label" title="More words yields more results.">
                 Position Title:
               </h2>
-              <input type="text" className="form-control" name="position_title" defaultValue="" />
+              <input
+                type="text"
+                className="form-control"
+                name="position_title"
+                defaultValue={initialValues.position_title}
+              />
             </div>
           </div>
 
@@ -150,7 +201,7 @@ export function SearchPage({ initialQueryString = "" }: SearchPageProps) {
               >
                 Hiring Path:
               </h2>
-              <select className="form-select" multiple name="hiring_path">
+              <select className="form-select" multiple name="hiring_path" defaultValue={initialValues.hiring_path}>
                 {hiringPathOptions.map(([value, label]) => (
                   <option value={value} key={value}>
                     {label}
@@ -176,10 +227,22 @@ export function SearchPage({ initialQueryString = "" }: SearchPageProps) {
               </div>
               <div className="row">
                 <div className="col-lg-6">
-                  <input type="number" step="1" className="form-control" name="pay_grade_low" defaultValue="" />
+                  <input
+                    type="number"
+                    step="1"
+                    className="form-control"
+                    name="pay_grade_low"
+                    defaultValue={initialValues.pay_grade_low}
+                  />
                 </div>
                 <div className="col-lg-6">
-                  <input type="number" step="1" className="form-control" name="pay_grade_high" defaultValue="" />
+                  <input
+                    type="number"
+                    step="1"
+                    className="form-control"
+                    name="pay_grade_high"
+                    defaultValue={initialValues.pay_grade_high}
+                  />
                 </div>
               </div>
             </div>
@@ -191,7 +254,7 @@ export function SearchPage({ initialQueryString = "" }: SearchPageProps) {
               >
                 Department &amp; Agency:
               </h2>
-              <select className="form-select" multiple name="organization">
+              <select className="form-select" multiple name="organization" defaultValue={initialValues.organization}>
                 {organizationOptions.map(([value, label]) => (
                   <option value={value} key={value}>
                     {label}
@@ -207,14 +270,25 @@ export function SearchPage({ initialQueryString = "" }: SearchPageProps) {
               >
                 Series:
               </h2>
-              <input type="text" className="form-control" name="job_category_code" defaultValue="" />
+              <input
+                type="text"
+                className="form-control"
+                name="job_category_code"
+                defaultValue={initialValues.job_category_code}
+              />
             </div>
           </div>
 
           <div className="row">
             <div className="col-lg-3">
               <h2 className="h3">Offers Relocation Assistance:</h2>
-              <input className="form-check-input" type="checkbox" value="True" name="relocation_indicator" />
+              <input
+                className="form-check-input"
+                type="checkbox"
+                value="True"
+                name="relocation_indicator"
+                defaultChecked={initialValues.relocation_indicator}
+              />
               <label className="form-check-label">Yes</label>
             </div>
             <div className="col-lg-3 dropdown">
@@ -224,7 +298,12 @@ export function SearchPage({ initialQueryString = "" }: SearchPageProps) {
               >
                 Work Schedule:
               </h2>
-              <select className="form-select" multiple name="position_schedule_type_code">
+              <select
+                className="form-select"
+                multiple
+                name="position_schedule_type_code"
+                defaultValue={initialValues.position_schedule_type_code}
+              >
                 {scheduleOptions.map(([value, label]) => (
                   <option value={value} key={value}>
                     {label}
@@ -239,18 +318,30 @@ export function SearchPage({ initialQueryString = "" }: SearchPageProps) {
               >
                 Location:
               </h2>
-              <input type="text" className="form-control" name="location_name" id="location_name" defaultValue="" />
+              <input
+                type="text"
+                className="form-control"
+                name="location_name"
+                id="location_name"
+                defaultValue={initialValues.location_name}
+              />
             </div>
             <div className="col-lg-3 dropdown">
               <h2 className="h3 field-label" title="Radius in miles. If Location is entered, default is 25.">
                 Radius:
               </h2>
-              <input type="number" className="form-control" name="radius" id="radius" defaultValue="" />
+              <input
+                type="number"
+                className="form-control"
+                name="radius"
+                id="radius"
+                defaultValue={initialValues.radius}
+              />
             </div>
           </div>
 
           <div className="row">
-            <input type="text" name="page" defaultValue="1" hidden />
+            <input type="text" name="page" defaultValue={initialValues.page || "1"} hidden />
             <input type="text" name="number-of-pages" value={searchResult.number_of_pages} readOnly hidden />
             <div className="col-lg-1 action-buttons">
               <button style={{ marginBottom: "5px" }} className="btn btn-primary btn-sm" type="submit">
@@ -262,15 +353,27 @@ export function SearchPage({ initialQueryString = "" }: SearchPageProps) {
             </div>
 
             <div className="col-lg-3">
-              <input className="form-check-input" type="checkbox" value="True" name="continental_us" />
+              <input
+                className="form-check-input"
+                type="checkbox"
+                value="True"
+                name="continental_us"
+                defaultChecked={initialValues.continental_us}
+              />
               <label className="form-check-label">Only Show Continental US</label>
               <br />
-              <input className="form-check-input" type="checkbox" value="on" name="zoom_on_radius" />
+              <input
+                className="form-check-input"
+                type="checkbox"
+                value="on"
+                name="zoom_on_radius"
+                defaultChecked={initialValues.zoom_on_radius}
+              />
               <label className="form-check-label">Zoom to fit Location and Radius</label>
             </div>
 
             <div className="col-lg-3">
-              <select className="form-select" name="sort_field" defaultValue="default">
+              <select className="form-select" name="sort_field" defaultValue={initialValues.sort_field || "default"}>
                 {sortFieldOptions.map(([value, label]) => (
                   <option value={value} key={value}>
                     {label}
@@ -279,11 +382,23 @@ export function SearchPage({ initialQueryString = "" }: SearchPageProps) {
               </select>
               <h3 className="h5">Sort Order:</h3>
               <div className="form-check form-check-inline">
-                <input className="form-check-input" type="radio" name="sort_direction" value="Asc" defaultChecked />
+                <input
+                  className="form-check-input"
+                  type="radio"
+                  name="sort_direction"
+                  value="Asc"
+                  defaultChecked={initialValues.sort_direction !== "Desc"}
+                />
                 <label className="form-check-label">Ascending</label>
               </div>
               <div className="form-check form-check-inline">
-                <input className="form-check-input" type="radio" name="sort_direction" value="Desc" />
+                <input
+                  className="form-check-input"
+                  type="radio"
+                  name="sort_direction"
+                  value="Desc"
+                  defaultChecked={initialValues.sort_direction === "Desc"}
+                />
                 <label className="form-check-label">Descending</label>
               </div>
             </div>
@@ -294,6 +409,16 @@ export function SearchPage({ initialQueryString = "" }: SearchPageProps) {
               Number of returned &amp; mapped locations: <span>{searchResult.total_returned_locations}</span>
               <br />
               Total search results: <span>{searchResult.total_search_results}</span>
+              <br />
+              <button type="button" className="btn btn-sm btn-link location-link" onClick={() => void copyShareLink()}>
+                Copy Share Link
+              </button>
+              {shareStatus ? (
+                <>
+                  <br />
+                  <small>{shareStatus}</small>
+                </>
+              ) : null}
               <br />
               <small>*Sometimes jobs have multiple locations.</small>
             </div>
