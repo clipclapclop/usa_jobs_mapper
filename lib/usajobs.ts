@@ -1,6 +1,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { logger } from "@/lib/logger";
+import {
+  fetchResolvedLocationsByNames,
+  normalizeLocationName,
+  upsertUnknownLocations,
+} from "@/lib/supabaseAdmin";
 
 export type SortField =
   | "default"
@@ -208,10 +213,7 @@ async function loadLocations(): Promise<Map<string, [string, string]>> {
   }
 
   locationCache = (async () => {
-    const files = [
-      path.join(process.cwd(), "data", "locations.txt"),
-      path.join(process.cwd(), "data", "added_locations.txt"),
-    ];
+    const files = [path.join(process.cwd(), "data", "locations.txt")];
     const map = new Map<string, [string, string]>();
 
     for (const file of files) {
@@ -306,6 +308,10 @@ function asNumber(value: unknown): number {
 function resolveRadiusCenter(
   query: SearchQuery,
   places: Map<string, [string, string]>,
+  resolvedLocations: Map<
+    string,
+    { normalized_name: string; display_name: string; latitude: number; longitude: number }
+  >,
 ): [number, number] {
   const original = query.location_name.trim();
   if (!original) {
@@ -324,12 +330,16 @@ function resolveRadiusCenter(
     logger.warn("search.unknown_search_location", { location: original });
   }
 
-  const center = places.get(lookupName);
-  if (!center) {
-    return [0, 0];
+  const resolved = resolvedLocations.get(normalizeLocationName(lookupName));
+  if (resolved) {
+    return [resolved.latitude, resolved.longitude];
   }
 
-  return [Number.parseFloat(center[0]), Number.parseFloat(center[1])];
+  const center = places.get(lookupName);
+  if (center) {
+    return [Number.parseFloat(center[0]), Number.parseFloat(center[1])];
+  }
+  return [0, 0];
 }
 
 export async function runSearch(query: SearchQuery): Promise<SearchResult> {
@@ -382,12 +392,49 @@ export async function runSearch(query: SearchQuery): Promise<SearchResult> {
   const searchResult = payload.SearchResult;
   const items = searchResult?.SearchResultItems ?? [];
   const uniqueLocations = new Set<string>();
+  const rawLocationNames = new Set<string>();
+  for (const item of items) {
+    const descriptor = item.MatchedObjectDescriptor ?? {};
+    for (const loc of descriptor.PositionLocation ?? []) {
+      const name = asString(loc.LocationName);
+      if (name) {
+        rawLocationNames.add(name);
+      }
+    }
+  }
 
+  const radiusLookupCandidate = query.location_name.trim();
+  if (radiusLookupCandidate) {
+    rawLocationNames.add(radiusLookupCandidate);
+  }
+
+  let resolvedLocations = new Map<
+    string,
+    { normalized_name: string; display_name: string; latitude: number; longitude: number }
+  >();
+  try {
+    resolvedLocations = await fetchResolvedLocationsByNames(Array.from(rawLocationNames));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "unknown";
+    logger.warn("supabase.fetch_resolved_locations.failed", { error: message });
+  }
+
+  const unknownNamesToPersist: string[] = [];
   const positions: Position[] = items.map((item) => {
     const descriptor = item.MatchedObjectDescriptor ?? {};
     const locations: Location[] = (descriptor.PositionLocation ?? []).map((loc) => {
       const name = asString(loc.LocationName);
       uniqueLocations.add(name);
+      const resolved = resolvedLocations.get(normalizeLocationName(name));
+      if (resolved) {
+        return {
+          name,
+          latitude: String(resolved.latitude),
+          longitude: String(resolved.longitude),
+          found: true,
+        };
+      }
+
       const mapped = places.get(name.toLowerCase());
       if (mapped) {
         return {
@@ -401,6 +448,9 @@ export async function runSearch(query: SearchQuery): Promise<SearchResult> {
       if (name && !unknownLocationNames.has(name)) {
         unknownLocationNames.add(name);
         logger.warn("search.unknown_result_location", { location: name });
+      }
+      if (name) {
+        unknownNamesToPersist.push(name);
       }
 
       return {
@@ -423,7 +473,7 @@ export async function runSearch(query: SearchQuery): Promise<SearchResult> {
     };
   });
 
-  return {
+  const result: SearchResult = {
     total_search_results: asNumber(searchResult?.SearchResultCountAll),
     current_page: Number.parseInt(query.page, 10) || 1,
     number_of_pages: asNumber(searchResult?.UserArea?.NumberOfPages),
@@ -432,6 +482,10 @@ export async function runSearch(query: SearchQuery): Promise<SearchResult> {
     continental_us: query.continental_us,
     zoom_on_radius: query.zoom_on_radius,
     radius: Number.parseInt(query.radius, 10) || 0,
-    radius_center: resolveRadiusCenter(query, places),
+    radius_center: resolveRadiusCenter(query, places, resolvedLocations),
   };
+
+  await upsertUnknownLocations(unknownNamesToPersist);
+
+  return result;
 }
