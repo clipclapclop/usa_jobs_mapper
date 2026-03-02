@@ -1,0 +1,14 @@
+{
+  "generated_at": "2026-03-02T07:58:14.750Z",
+  "backup_dir": "C:\\Users\\Chad DeRosier\\Documents\\nextjs\\usa_jobs_mapper\\backups\\supabase-20260301-235814",
+  "tables": {
+    "resolved_locations": {
+      "row_count": 224857,
+      "file": "backups\\supabase-20260301-235814\\resolved_locations.csv"
+    },
+    "unknown_locations": {
+      "row_count": 1,
+      "file": "backups\\supabase-20260301-235814\\unknown_locations.csv"
+    }
+  }
+}

@@ -9,7 +9,8 @@
     "lint": "eslint",
     "import:added-locations": "node scripts/import-added-locations.mjs",
     "import:all-locations": "node scripts/import-all-locations.mjs",
-    "reconcile:unknown-locations": "node scripts/reconcile-unknown-locations.mjs"
+    "reconcile:unknown-locations": "node scripts/reconcile-unknown-locations.mjs",
+    "backup:supabase": "node scripts/backup-supabase.mjs"
   },
   "dependencies": {
     "next": "16.1.6",

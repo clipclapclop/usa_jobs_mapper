@@ -37,6 +37,10 @@ Both values are required by `data.usajobs.gov`.
 - `Add`: save lat/lng into `resolved_locations` and remove from unknown queue
 - `Delete`: remove from unknown queue
 
+## Supabase Backup
+
+> npm run backup:supabase
+
 ## Run
 
 ```bash
@@ -46,13 +50,11 @@ npm run dev
 
 Open `http://localhost:3000`.
 
-## Data Files
+## Location Source
 
-This app loads baseline coordinates from:
+Runtime location lookup is now DB-only via Supabase `resolved_locations`.
 
-- `data/locations.txt`
-
-`resolved_locations` in Supabase overrides `locations.txt` for matched names.
+The `data/*.txt` files are migration artifacts only, used by import scripts.
 
 ## One-Time Import from `added_locations.txt`
 
@@ -81,3 +83,17 @@ npm run reconcile:unknown-locations
 ```
 
 After this, admin manual `Add` is only needed for true leftovers.
+
+## Backups
+
+Create a timestamped local backup from Supabase using `.env` credentials:
+
+```bash
+npm run backup:supabase
+```
+
+Output goes to:
+
+- `backups/supabase-YYYYMMDD-HHMMSS/resolved_locations.csv`
+- `backups/supabase-YYYYMMDD-HHMMSS/unknown_locations.csv`
+- `backups/supabase-YYYYMMDD-HHMMSS/manifest.json`

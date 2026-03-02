@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { logger } from "@/lib/logger";
 import {
   fetchResolvedLocationsByNames,
@@ -124,7 +122,6 @@ const stateAbbrevToFull = new Map<string, string>([
   ["vg", "british virgin islands"],
 ]);
 
-let locationCache: Promise<Map<string, [string, string]>> | null = null;
 const unknownLocationNames = new Set<string>();
 const unknownSearchLocations = new Set<string>();
 const usaJobsResponseCache = new Map<string, { expiresAt: number; payload: UsaJobsPayload }>();
@@ -207,33 +204,6 @@ export function parseQuery(params: URLSearchParams): SearchQuery {
   };
 }
 
-async function loadLocations(): Promise<Map<string, [string, string]>> {
-  if (locationCache) {
-    return locationCache;
-  }
-
-  locationCache = (async () => {
-    const files = [path.join(process.cwd(), "data", "locations.txt")];
-    const map = new Map<string, [string, string]>();
-
-    for (const file of files) {
-      const content = await readFile(file, "utf8");
-      const lines = content.split(/\r?\n/).filter(Boolean);
-      for (const line of lines) {
-        const [rawName, rawLat, rawLong] = line.split("\t");
-        if (!rawName || !rawLat || !rawLong) {
-          continue;
-        }
-        map.set(rawName.trim().toLowerCase(), [rawLat.trim(), rawLong.trim()]);
-      }
-    }
-
-    return map;
-  })();
-
-  return locationCache;
-}
-
 function appendIfPresent(url: URL, key: string, value: string): void {
   if (value.trim() !== "") {
     url.searchParams.set(key, value);
@@ -307,7 +277,6 @@ function asNumber(value: unknown): number {
 
 function resolveRadiusCenter(
   query: SearchQuery,
-  places: Map<string, [string, string]>,
   resolvedLocations: Map<
     string,
     { normalized_name: string; display_name: string; latitude: number; longitude: number }
@@ -334,11 +303,6 @@ function resolveRadiusCenter(
   if (resolved) {
     return [resolved.latitude, resolved.longitude];
   }
-
-  const center = places.get(lookupName);
-  if (center) {
-    return [Number.parseFloat(center[0]), Number.parseFloat(center[1])];
-  }
   return [0, 0];
 }
 
@@ -349,7 +313,6 @@ export async function runSearch(query: SearchQuery): Promise<SearchResult> {
     throw new Error("Missing USAJOBS_API_KEY or USAJOBS_USER_AGENT environment variables.");
   }
 
-  const places = await loadLocations();
   const usaJobsUrl = buildUsaJobsUrl(query);
   const cacheKey = usaJobsUrl.toString();
   const now = Date.now();
@@ -406,6 +369,14 @@ export async function runSearch(query: SearchQuery): Promise<SearchResult> {
   const radiusLookupCandidate = query.location_name.trim();
   if (radiusLookupCandidate) {
     rawLocationNames.add(radiusLookupCandidate);
+    const parts = radiusLookupCandidate.toLowerCase().split(",").map((part) => part.trim());
+    const stateCandidate = parts[parts.length - 1];
+    const fullState = stateAbbrevToFull.get(stateCandidate);
+    if (fullState) {
+      rawLocationNames.add(
+        radiusLookupCandidate.toLowerCase().replace(new RegExp(`${stateCandidate}$`), fullState),
+      );
+    }
   }
 
   let resolvedLocations = new Map<
@@ -431,16 +402,6 @@ export async function runSearch(query: SearchQuery): Promise<SearchResult> {
           name,
           latitude: String(resolved.latitude),
           longitude: String(resolved.longitude),
-          found: true,
-        };
-      }
-
-      const mapped = places.get(name.toLowerCase());
-      if (mapped) {
-        return {
-          name,
-          latitude: mapped[0],
-          longitude: mapped[1],
           found: true,
         };
       }
@@ -482,7 +443,7 @@ export async function runSearch(query: SearchQuery): Promise<SearchResult> {
     continental_us: query.continental_us,
     zoom_on_radius: query.zoom_on_radius,
     radius: Number.parseInt(query.radius, 10) || 0,
-    radius_center: resolveRadiusCenter(query, places, resolvedLocations),
+    radius_center: resolveRadiusCenter(query, resolvedLocations),
   };
 
   await upsertUnknownLocations(unknownNamesToPersist);
