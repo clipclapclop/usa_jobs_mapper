@@ -17,6 +17,10 @@ div.row {
   padding: 0;
 }
 
+.map-height {
+  height: 900px;
+}
+
 .mapper {
   font-style: oblique;
   color: #000095;
@@ -82,5 +86,9 @@ div.row {
 @media (max-width: 991px) {
   .nav-inner {
     flex-direction: column;
+  }
+
+  .map-height {
+    height: 500px;
   }
 }

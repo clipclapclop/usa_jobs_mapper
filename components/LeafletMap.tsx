@@ -10,7 +10,6 @@ type MapProps = {
   zoomOnRadius: boolean;
   radius: number;
   radiusCenter: [number, number];
-  mapHeight: number;
   queryString: string;
 };
 
@@ -139,7 +138,6 @@ export function LeafletMap({
   zoomOnRadius,
   radius,
   radiusCenter,
-  mapHeight,
   queryString,
 }: MapProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -291,5 +289,5 @@ export function LeafletMap({
     };
   }, [continentalUs, labels, positions, queryString, radius, radiusCenter, zoomOnRadius]);
 
-  return <div className="map" ref={rootRef} style={{ height: `${mapHeight}px` }} />;
+  return <div className="map map-height" ref={rootRef} />;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useState } from "react";
 
 import { LeafletMap } from "@/components/LeafletMap";
 import { hiringPathOptions, organizationOptions, scheduleOptions, sortFieldOptions } from "@/lib/options";
@@ -52,19 +52,11 @@ function toSearchParams(formData: FormData): URLSearchParams {
   return params;
 }
 
-function currentMapHeight(): number {
-  if (typeof navigator === "undefined") return 900;
-  const mobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|Windows Phone/i.test(navigator.userAgent);
-  return mobile ? 500 : 900;
-}
-
 export function SearchPage({ initialQueryString = "" }: SearchPageProps) {
   const [searchResult, setSearchResult] = useState<SearchResult>(initialResult);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [queryString, setQueryString] = useState(initialQueryString);
-
-  const mapHeight = useMemo(() => currentMapHeight(), []);
 
   const runQuery = async (form: HTMLFormElement) => {
     ensureRadiusDefault(form);
@@ -316,7 +308,6 @@ export function SearchPage({ initialQueryString = "" }: SearchPageProps) {
               zoomOnRadius={searchResult.zoom_on_radius}
               radius={searchResult.radius}
               radiusCenter={searchResult.radius_center}
-              mapHeight={mapHeight}
               queryString={queryString}
             />
             <div className="button-group">

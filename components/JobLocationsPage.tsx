@@ -23,19 +23,12 @@ const emptyResult: SearchResult = {
   radius_center: [0, 0],
 };
 
-function mapHeight(): number {
-  if (typeof navigator === "undefined") return 900;
-  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|Windows Phone/i.test(navigator.userAgent) ? 500 : 900;
-}
-
 export function JobLocationsPage({ jobId, params }: JobLocationsPageProps) {
   const [result, setResult] = useState<SearchResult>(emptyResult);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
   const queryString = useMemo(() => params.toString(), [params]);
-  const height = useMemo(() => mapHeight(), []);
-
   useEffect(() => {
     let active = true;
     const fetchResult = async () => {
@@ -95,7 +88,6 @@ export function JobLocationsPage({ jobId, params }: JobLocationsPageProps) {
           zoomOnRadius={result.zoom_on_radius}
           radius={result.radius}
           radiusCenter={result.radius_center}
-          mapHeight={height}
           queryString={queryString}
         />
       </div>

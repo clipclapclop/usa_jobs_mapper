@@ -238,11 +238,11 @@ function buildUsaJobsUrl(query: SearchQuery): URL {
     url,
     "PositionScheduleTypeCode",
     query.position_schedule_type_code.map((value) => {
-      if (value === "ONE") return "0";
-      if (value === "TWO") return "1";
-      if (value === "THREE") return "2";
-      if (value === "FOUR") return "3";
-      if (value === "FIVE") return "4";
+      if (value === "ONE") return "1";
+      if (value === "TWO") return "2";
+      if (value === "THREE") return "3";
+      if (value === "FOUR") return "4";
+      if (value === "FIVE") return "5";
       return value;
     }),
   );
@@ -320,7 +320,8 @@ export async function runSearch(query: SearchQuery): Promise<SearchResult> {
   });
 
   if (!response.ok) {
-    throw new Error(`USAJOBS API error (${response.status})`);
+    const detail = (await response.text()).slice(0, 400);
+    throw new Error(`USAJOBS API error (${response.status}): ${detail}`);
   }
 
   const payload = (await response.json()) as {
@@ -397,4 +398,3 @@ export async function runSearch(query: SearchQuery): Promise<SearchResult> {
     radius_center: resolveRadiusCenter(query, places),
   };
 }
-
